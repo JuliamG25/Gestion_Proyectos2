@@ -1,0 +1,61 @@
+stages:
+  - build
+  - test
+  - deploy
+
+variables:
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: "/certs"
+  IMAGE_TAG: $CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG
+
+# Cache para node_modules
+cache:
+  paths:
+    - node_modules/
+
+# Build de la imagen Docker
+build:
+  stage: build
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    - echo "Construyendo imagen Docker..."
+    - docker build -t $IMAGE_TAG -t $CI_REGISTRY_IMAGE:latest .
+    - echo "Subiendo imagen a GitLab Registry..."
+    - docker push $IMAGE_TAG
+    - docker push $CI_REGISTRY_IMAGE:latest
+    - echo "✅ Imagen construida y subida exitosamente"
+  only:
+    - main
+    - master
+    - develop
+  tags:
+    - docker
+
+# Test (opcional - puedes agregar tests aquí)
+# test:
+#   stage: test
+#   image: node:20-alpine
+#   script:
+#     - npm ci
+#     - npm run test
+#   only:
+#     - main
+#     - master
+#     - develop
+#     - merge_requests
+
+# Deploy (opcional - puedes configurar deployment aquí)
+# deploy:
+#   stage: deploy
+#   image: alpine:latest
+#   script:
+#     - echo "Deploying to production..."
+#     # Agrega tus comandos de deployment aquí
+#   only:
+#     - main
+#     - master
+#   when: manual
