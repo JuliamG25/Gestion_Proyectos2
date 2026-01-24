@@ -20,6 +20,8 @@ COPY . .
 # Construir la aplicación
 ENV NODE_ENV=production
 RUN npm run build
+# Modificar el entry point para evitar que el adapter inicie su servidor automáticamente
+RUN sed -i 's/serverEntrypointModule\[_start\](_manifest, _args);/\/\/ serverEntrypointModule[_start](_manifest, _args); \/\/ Deshabilitado para usar servidor personalizado/' dist/server/entry.mjs || echo "No se pudo modificar entry.mjs"
 
 # Imagen de producción
 FROM base AS runner
@@ -40,6 +42,8 @@ COPY --from=builder --chown=astro:nodejs /app/node_modules ./node_modules
 # Copiar archivos fuente necesarios para el seed
 COPY --from=builder --chown=astro:nodejs /app/src ./src
 COPY --from=builder --chown=astro:nodejs /app/tsconfig.json ./tsconfig.json
+# Copiar wrapper del servidor
+COPY --from=builder --chown=astro:nodejs /app/src/server-wrapper.js ./dist/server-wrapper.js
 
 # Instalar netcat para healthcheck y copiar script
 USER root

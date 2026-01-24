@@ -37,4 +37,8 @@ fi
 
 # Iniciar la aplicación
 echo "🚀 Iniciando servidor Astro..."
-exec node dist/server/entry.mjs
+# Asegurar que el servidor escuche en todas las interfaces
+export HOST=${HOST:-0.0.0.0}
+export PORT=${PORT:-4321}
+# Usar el wrapper del servidor que sirve archivos estáticos
+exec node dist/server-wrapper.js

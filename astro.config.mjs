@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import tailwind from '@astrojs/tailwind';
+import node from '@astrojs/node';
 import { fileURLToPath } from 'url';
 import path from 'path';
 
@@ -18,8 +19,15 @@ export default defineConfig({
     }),
   ],
   output: 'server',
+  adapter: node({
+    mode: 'standalone',
+  }),
   server: {
     port: PORT,
+    host: true, // Escuchar en todas las interfaces (0.0.0.0)
+  },
+  build: {
+    assets: '_astro',
   },
   vite: {
     resolve: {
