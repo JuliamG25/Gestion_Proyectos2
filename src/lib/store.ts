@@ -1,17 +1,21 @@
 import { create } from 'zustand'
 import { shallow } from 'zustand/shallow'
-import type { User, Project, Task, TaskStatus, Comment, Notification } from './types'
+import type { User, Project, Task, TaskStatus, Comment, Notification, Meeting, MeetingStatus } from './types'
 import { projectsApi } from './api/projects'
 import { tasksApi } from './api/tasks'
 import { commentsApi } from './api/comments'
 import { notificationsApi } from './api/notifications'
+import { meetingsApi } from './api/meetings'
+import { usersApi } from './api/users'
 import { authApi } from './api/auth'
 
 export interface AppState {
   // Estado
   currentUser: User | null
+  users: User[]
   projects: Project[]
   tasks: Task[]
+  meetings: Meeting[]
   notifications: Notification[]
   unreadNotificationsCount: number
   selectedProject: Project | null
@@ -34,6 +38,10 @@ export interface AppState {
   updateTask: (taskId: string, data: Partial<Task>) => Promise<Task>
   addTask: (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'comments'>) => Promise<Task>
   addComment: (taskId: string, content: string) => Promise<Comment>
+  loadMeetings: () => Promise<void>
+  createMeeting: (data: Omit<Meeting, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'participants'> & { participants?: string[]; status?: Meeting['status'] }) => Promise<Meeting>
+  updateMeeting: (meetingId: string, data: Partial<Meeting>) => Promise<Meeting>
+  deleteMeeting: (meetingId: string) => Promise<void>
   
   // Computed
   getProjectsWithTasks: () => Project[]
@@ -42,8 +50,10 @@ export interface AppState {
 export const useAppStore = create<AppState>((set, get) => ({
   // Estado inicial
   currentUser: null,
+  users: [],
   projects: [],
   tasks: [],
+  meetings: [],
   notifications: [],
   unreadNotificationsCount: 0,
   selectedProject: null,
@@ -100,7 +110,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         setTimeout(() => reject(new Error('Timeout: La solicitud tardó demasiado. Verifica que el servidor esté corriendo.')), 8000)
       )
 
-      const [projectsData, tasksData] = await Promise.race([
+      const [projectsData, tasksData, meetingsData] = await Promise.race([
         Promise.all([
           projectsApi.getAll().catch(err => {
             console.error('❌ [Store] Error al cargar proyectos:', err)
@@ -110,9 +120,13 @@ export const useAppStore = create<AppState>((set, get) => ({
             console.error('❌ [Store] Error al cargar tareas:', err)
             throw err
           }),
+          meetingsApi.getAll().catch(err => {
+            console.warn('⚠️ [Store] Error al cargar reuniones (no crítico):', err)
+            return []
+          }),
         ]),
         timeoutPromise,
-      ]) as [Project[], Task[]]
+      ]) as [Project[], Task[], Meeting[]]
 
       // Cargar notificaciones en paralelo (no crítico si falla)
       // Se carga después de definir todas las funciones usando setTimeout
@@ -128,11 +142,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         }, 100)
       }
 
-      console.log('✅ [Store] Datos cargados:', { projects: projectsData.length, tasks: tasksData.length })
+      console.log('✅ [Store] Datos cargados:', { projects: projectsData.length, tasks: tasksData.length, meetings: meetingsData.length })
       
       set({
         projects: projectsData,
         tasks: tasksData,
+        meetings: meetingsData,
         error: null,
         loading: false,
       })
@@ -341,6 +356,133 @@ export const useAppStore = create<AppState>((set, get) => ({
       ...project,
       tasks: tasks.filter(t => t.projectId === project.id),
     }))
+  },
+
+  // Cargar reuniones
+  loadMeetings: async () => {
+    try {
+      const meetingsData = await meetingsApi.getAll()
+      set({ meetings: meetingsData })
+    } catch (error) {
+      console.error('Error al cargar reuniones:', error)
+      // No lanzar error, solo loguear
+    }
+  },
+
+  // Crear reunión
+  createMeeting: async (data) => {
+    try {
+      const newMeeting = await meetingsApi.create({
+        title: data.title,
+        description: data.description,
+        startDate: data.startDate,
+        endDate: data.endDate,
+        type: data.type,
+        meetLink: data.meetLink,
+        location: data.location,
+        projectId: data.projectId,
+        participants: data.participants || [],
+      })
+      set((state) => ({
+        meetings: [...state.meetings, newMeeting]
+      }))
+      return newMeeting
+    } catch (error) {
+      console.error('Error al crear reunión:', error)
+      throw error
+    }
+  },
+
+  // Actualizar reunión
+  updateMeeting: async (meetingId: string, data: Partial<Meeting>) => {
+    try {
+      const updateData: any = {}
+      if (data.title !== undefined) updateData.title = data.title
+      if (data.description !== undefined) updateData.description = data.description
+      if (data.startDate !== undefined) updateData.startDate = data.startDate
+      if (data.endDate !== undefined) updateData.endDate = data.endDate
+      if (data.type !== undefined) updateData.type = data.type
+      if (data.meetLink !== undefined) updateData.meetLink = data.meetLink
+      if (data.location !== undefined) updateData.location = data.location
+      if (data.projectId !== undefined) updateData.projectId = data.projectId
+      if (data.participants !== undefined) {
+        updateData.participants = Array.isArray(data.participants)
+          ? data.participants.map(p => typeof p === 'string' ? p : p.id)
+          : []
+      }
+      if (data.status !== undefined) updateData.status = data.status
+      
+      const updatedMeeting = await meetingsApi.update(meetingId, updateData)
+      set((state) => ({
+        meetings: state.meetings.map(meeting => 
+          meeting.id === meetingId ? updatedMeeting : meeting
+        )
+      }))
+      return updatedMeeting
+    } catch (error) {
+      console.error('Error al actualizar reunión:', error)
+      throw error
+    }
+  },
+
+  // Eliminar reunión
+  deleteMeeting: async (meetingId: string) => {
+    try {
+      await meetingsApi.delete(meetingId)
+      set((state) => ({
+        meetings: state.meetings.filter(meeting => meeting.id !== meetingId)
+      }))
+    } catch (error) {
+      console.error('Error al eliminar reunión:', error)
+      throw error
+    }
+  },
+
+  // Cargar usuarios
+  loadUsers: async () => {
+    try {
+      const usersData = await usersApi.getAll()
+      set({ users: usersData })
+    } catch (error) {
+      console.error('Error al cargar usuarios:', error)
+      // No lanzar error, solo loguear
+    }
+  },
+
+  // Crear usuario
+  createUser: async (data: { name: string; email: string; password?: string; role: 'administrador' | 'lider' | 'desarrollador' }) => {
+    try {
+      if (!data.password) {
+        throw new Error('La contraseña es requerida')
+      }
+      const password: string = data.password // Type guard
+      const newUser = await usersApi.create({
+        name: data.name,
+        email: data.email,
+        password,
+        role: data.role,
+      })
+      set((state) => ({
+        users: [...state.users, newUser]
+      }))
+      return newUser
+    } catch (error) {
+      console.error('Error al crear usuario:', error)
+      throw error
+    }
+  },
+
+  // Eliminar usuario
+  deleteUser: async (userId: string) => {
+    try {
+      await usersApi.delete(userId)
+      set((state) => ({
+        users: state.users.filter(user => user.id !== userId)
+      }))
+    } catch (error) {
+      console.error('Error al eliminar usuario:', error)
+      throw error
+    }
   },
 }))
 

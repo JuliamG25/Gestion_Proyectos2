@@ -285,3 +285,94 @@ export async function sendTaskOverdueEmail(
     html,
   });
 }
+
+/**
+ * Envía un email de notificación de reunión a los participantes
+ */
+export async function sendMeetingInvitationEmail(
+  toEmail: string,
+  toName: string,
+  meetingTitle: string,
+  meetingDescription: string | undefined,
+  startDate: Date,
+  endDate: Date,
+  type: 'virtual' | 'presencial',
+  meetLink: string | undefined,
+  location: string | undefined,
+  projectName: string | undefined,
+  createdByName: string
+): Promise<void> {
+  const formatDate = (date: Date): string => {
+    return new Intl.DateTimeFormat('es-ES', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(date);
+  };
+
+  const locationInfo = type === 'presencial' && location 
+    ? `<p><strong>📍 Ubicación:</strong> ${location}</p>`
+    : '';
+
+  const meetLinkInfo = type === 'virtual' && meetLink
+    ? `<p><strong>🔗 Enlace de reunión:</strong> <a href="${meetLink}" style="color: #e30513;">${meetLink}</a></p>`
+    : '';
+
+  const projectInfo = projectName
+    ? `<p><strong>📁 Proyecto:</strong> ${projectName}</p>`
+    : '';
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background-color: #e30513; color: white; padding: 20px; text-align: center; }
+          .content { padding: 20px; background-color: #f9f9f9; }
+          .meeting-details { background-color: white; padding: 15px; border-left: 4px solid #e30513; margin: 20px 0; }
+          .button { display: inline-block; padding: 10px 20px; background-color: #e30513; color: white; text-decoration: none; border-radius: 5px; margin-top: 20px; }
+          .footer { text-align: center; padding: 20px; color: #666; font-size: 12px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>FESC - Sistema de Gestión</h1>
+          </div>
+          <div class="content">
+            <h2>📅 Invitación a Reunión</h2>
+            <p>Hola <strong>${toName}</strong>,</p>
+            <p><strong>${createdByName}</strong> te ha invitado a una reunión:</p>
+            <div class="meeting-details">
+              <h3 style="margin-top: 0;">${meetingTitle}</h3>
+              ${meetingDescription ? `<p><strong>Descripción:</strong> ${meetingDescription}</p>` : ''}
+              ${projectInfo}
+              <p><strong>📅 Fecha y hora de inicio:</strong> ${formatDate(startDate)}</p>
+              <p><strong>⏰ Fecha y hora de fin:</strong> ${formatDate(endDate)}</p>
+              <p><strong>${type === 'virtual' ? '💻 Tipo' : '🏢 Tipo'}:</strong> ${type === 'virtual' ? 'Virtual' : 'Presencial'}</p>
+              ${locationInfo}
+              ${meetLinkInfo}
+            </div>
+            <p>Por favor, confirma tu asistencia y agrega esta reunión a tu calendario.</p>
+            <a href="${config.email.appUrl}/dashboard/reuniones" class="button">Ver Reunión</a>
+          </div>
+          <div class="footer">
+            <p>Este es un email automático del Sistema de Gestión FESC. Por favor no respondas a este correo.</p>
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+
+  await sendEmail({
+    to: toEmail,
+    subject: `📅 Invitación a reunión: ${meetingTitle}`,
+    html,
+  });
+}

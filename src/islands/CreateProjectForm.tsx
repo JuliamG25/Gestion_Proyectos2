@@ -3,6 +3,13 @@ import { Button } from './Button'
 import { Input } from './Input'
 import { Label } from './Label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './Card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from './Dialog'
 import { useAppStore, type AppState } from '@/lib/store'
 import { Plus, X } from 'lucide-react'
 
@@ -61,34 +68,8 @@ export function CreateProjectForm({ onSuccess }: CreateProjectFormProps) {
     setMembers(members.filter(m => m !== email))
   }
 
-  if (!isOpen) {
-    return (
-      <Button onClick={() => setIsOpen(true)} className="w-full md:w-auto">
-        <Plus className="h-4 w-4" />
-        Nuevo Proyecto
-      </Button>
-    )
-  }
-
-  return (
-    <Card className="border-border">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>Crear Nuevo Proyecto</CardTitle>
-            <CardDescription>Completa la información del proyecto</CardDescription>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setIsOpen(false)}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
+  const formContent = (
+    <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="name">Nombre del Proyecto</Label>
             <Input
@@ -162,16 +143,28 @@ export function CreateProjectForm({ onSuccess }: CreateProjectFormProps) {
             <Button type="submit" disabled={loading}>
               {loading ? 'Creando...' : 'Crear Proyecto'}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsOpen(false)}
-            >
-              Cancelar
-            </Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+  )
+
+  if (!isOpen) {
+    return (
+      <Button onClick={() => setIsOpen(true)} className="w-full md:w-auto">
+        <Plus className="h-4 w-4" />
+        Nuevo Proyecto
+      </Button>
+    )
+  }
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Crear Nuevo Proyecto</DialogTitle>
+          <DialogDescription>Completa la información del proyecto</DialogDescription>
+        </DialogHeader>
+        {formContent}
+      </DialogContent>
+    </Dialog>
   )
 }

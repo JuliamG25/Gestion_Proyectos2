@@ -12,6 +12,7 @@
     "seed": "tsx src/scripts/seed.ts"
   },
   "dependencies": {
+    "@astrojs/node": "^8.0.0",
     "@astrojs/react": "^4.0.0",
     "@astrojs/tailwind": "^5.1.0",
     "@hookform/resolvers": "^3.10.0",

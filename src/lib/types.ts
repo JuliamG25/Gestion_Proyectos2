@@ -54,3 +54,23 @@ export interface Project {
   tasks: Task[]
   createdAt: Date
 }
+
+export type MeetingType = 'virtual' | 'presencial'
+export type MeetingStatus = 'programada' | 'en-curso' | 'finalizada' | 'cancelada'
+
+export interface Meeting {
+  id: string
+  title: string
+  description?: string
+  startDate: Date
+  endDate: Date
+  type: MeetingType
+  meetLink?: string
+  location?: string
+  projectId?: string
+  participants: User[]
+  createdBy: User
+  status: MeetingStatus
+  createdAt: Date
+  updatedAt: Date
+}

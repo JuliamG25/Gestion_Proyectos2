@@ -3,11 +3,21 @@ import { Card, CardContent, CardHeader, CardTitle } from './Card'
 import { Badge } from './Badge'
 import { Button } from './Button'
 import { EditTaskForm } from './EditTaskForm'
+import { CreateTaskForm } from './CreateTaskForm'
 import { TaskCommentsModal } from './TaskCommentsModal'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './Select'
+import { Label } from './Label'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from './Dialog'
 import { useAppStore, type AppState } from '@/lib/store'
 import type { TaskStatus, Task } from '@/lib/types'
-import { User, Pencil, Calendar as CalendarIcon } from 'lucide-react'
-import { format } from 'date-fns'
+import { User, Pencil, Calendar as CalendarIcon, Plus, Clock } from 'lucide-react'
+import { format, isBefore } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { filterTasksByRole, canMoveTask, canCreateOrEdit } from '@/lib/utils/permissions'
 import { isTaskBlocked } from '@/lib/utils/task-helpers'
@@ -26,18 +36,42 @@ const priorityColors = {
 
 export function KanbanPage() {
   const allTasks = useAppStore((state: AppState) => state.tasks)
+  const projects = useAppStore((state: AppState) => state.projects)
   const currentUser = useAppStore((state: AppState) => state.currentUser)
   const updateTaskStatus = useAppStore((state: AppState) => state.updateTaskStatus)
+  const loadData = useAppStore((state: AppState) => state.loadData)
   const loading = useAppStore((state: AppState) => state.loading)
   
   const [draggedTask, setDraggedTask] = useState<Task | null>(null)
   const [draggedOverColumn, setDraggedOverColumn] = useState<TaskStatus | null>(null)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [commentsTask, setCommentsTask] = useState<Task | null>(null)
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [showCreateForm, setShowCreateForm] = useState(false)
 
   // Filtrar tareas según el rol del usuario
   const tasks = filterTasksByRole(allTasks, currentUser)
   const canEdit = canCreateOrEdit(currentUser)
+  
+  // Proyectos disponibles para crear tareas (solo proyectos donde el usuario es líder o miembro)
+  const availableProjects = projects.filter(project => {
+    if (!currentUser) return false
+    if (currentUser.role === 'administrador') return true
+    if (project.leader.id === currentUser.id) return true
+    return project.members.some(m => m.id === currentUser.id)
+  })
+  
+  // Establecer proyecto por defecto si hay uno disponible
+  useEffect(() => {
+    if (!selectedProjectId && availableProjects.length > 0) {
+      setSelectedProjectId(availableProjects[0].id)
+    }
+  }, [availableProjects.length, selectedProjectId])
+  
+  const handleTaskCreated = async () => {
+    setShowCreateForm(false)
+    await loadData()
+  }
 
   // Debug
   useEffect(() => {
@@ -151,10 +185,69 @@ export function KanbanPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Kanban</h1>
-        <p className="text-muted-foreground">Tablero visual de tareas</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Kanban</h1>
+          <p className="text-muted-foreground">Tablero visual de tareas</p>
+        </div>
+        {canEdit && availableProjects.length > 0 && !showCreateForm && (
+          <Button 
+            onClick={() => setShowCreateForm(true)}
+            size="sm"
+            className="gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            Nueva Tarea
+          </Button>
+        )}
       </div>
+      
+      <Dialog open={showCreateForm} onOpenChange={(open) => {
+        setShowCreateForm(open)
+        if (!open) {
+          setSelectedProjectId(availableProjects.length > 0 ? availableProjects[0].id : '')
+        }
+      }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Crear Nueva Tarea</DialogTitle>
+            <DialogDescription>Agrega una nueva tarea al proyecto</DialogDescription>
+          </DialogHeader>
+          
+          {availableProjects.length > 1 && (
+            <div className="space-y-2">
+              <Label htmlFor="project-selector" className="text-sm font-medium">
+                Seleccionar proyecto
+              </Label>
+              <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+                <SelectTrigger id="project-selector">
+                  <SelectValue placeholder="Seleccionar proyecto" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableProjects.map((project) => (
+                    <SelectItem key={project.id} value={project.id}>
+                      {project.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          
+          {selectedProjectId && (
+            <CreateTaskForm
+              projectId={selectedProjectId}
+              onSuccess={handleTaskCreated}
+              onCancel={() => {
+                setShowCreateForm(false)
+                setSelectedProjectId(availableProjects.length > 0 ? availableProjects[0].id : '')
+              }}
+              forceOpen={true}
+              modalMode={true}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <div className="grid gap-6 md:grid-cols-3">
         {columns.map((column) => {
@@ -255,13 +348,19 @@ export function KanbanPage() {
                         </p>
                         
                         {task.dueDate && (
-                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <CalendarIcon className="h-3.5 w-3.5" />
-                            <span>
-                              {format(new Date(task.dueDate), "d MMM yyyy", { locale: es })} 
-                              {' '}
-                              <span className="font-medium">{format(new Date(task.dueDate), "HH:mm")}</span>
-                            </span>
+                          <div className="flex items-center gap-1.5 text-xs">
+                            <div className="flex items-center gap-1 text-muted-foreground">
+                              <CalendarIcon className="h-3.5 w-3.5" />
+                              <span>{format(new Date(task.dueDate), "d MMM yyyy", { locale: es })}</span>
+                            </div>
+                            <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${
+                              isBefore(new Date(task.dueDate), new Date()) 
+                                ? 'bg-red-500/10 text-red-600 dark:text-red-400' 
+                                : 'bg-primary/10 text-primary'
+                            }`}>
+                              <Clock className="h-3 w-3" />
+                              <span className="font-semibold">{format(new Date(task.dueDate), "HH:mm")}</span>
+                            </div>
                           </div>
                         )}
                         

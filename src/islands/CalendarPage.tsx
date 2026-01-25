@@ -3,14 +3,15 @@ import { Calendar } from './Calendar'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './Card'
 import { Badge } from './Badge'
 import { useAppStore } from '@/lib/store'
-import type { Task } from '@/lib/types'
+import type { Task, Meeting } from '@/lib/types'
 import { format, isSameDay, startOfDay } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { CalendarIcon, Clock, User } from 'lucide-react'
+import { CalendarIcon, Clock, User, Users, MapPin } from 'lucide-react'
 import { isTaskOverdue } from '@/lib/utils/task-helpers'
 
 export function CalendarPage() {
   const tasks = useAppStore((state) => state.tasks)
+  const meetings = useAppStore((state) => state.meetings)
   const projects = useAppStore((state) => state.projects)
   const currentUser = useAppStore((state) => state.currentUser)
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date())
@@ -20,6 +21,14 @@ export function CalendarPage() {
   const tasksWithDueDate = useMemo(() => {
     return tasks.filter(task => task.dueDate)
   }, [tasks])
+
+  // Obtener reuniones para la fecha seleccionada
+  const meetingsForSelectedDate = useMemo(() => {
+    if (!selectedDate) return []
+    return meetings.filter(meeting => {
+      return isSameDay(new Date(meeting.startDate), selectedDate)
+    })
+  }, [selectedDate, meetings])
 
   // Obtener tareas para la fecha seleccionada
   const tasksForSelectedDate = useMemo(() => {
@@ -113,11 +122,23 @@ export function CalendarPage() {
     return dateTasks.every(task => task.status === 'hecha')
   }
 
+  // Verificar si una fecha tiene reuniones
+  const hasMeetingsOnDate = (date: Date) => {
+    return meetings.some(meeting => 
+      isSameDay(new Date(meeting.startDate), date)
+    )
+  }
+
   // Verificar si una fecha tiene tareas
   const hasTasksOnDate = (date: Date) => {
     return tasksForMonth.some(({ date: taskDate }) => 
       isSameDay(taskDate, date)
     )
+  }
+
+  // Verificar si una fecha tiene tareas o reuniones
+  const hasEventsOnDate = (date: Date) => {
+    return hasTasksOnDate(date) || hasMeetingsOnDate(date)
   }
 
   // Verificar si una fecha tiene tareas vencidas
@@ -137,9 +158,11 @@ export function CalendarPage() {
   // Colores más sutiles para líderes y administradores
   const isDeveloper = currentUser?.role === 'desarrollador'
   
-  // Prioridad: hasOverdue > hasPending > allCompleted
+  // Prioridad: hasOverdue > hasPending > allCompleted > hasMeetings
   const modifiersClassNames = {
     hasTasks: 'relative',
+    hasMeetings: 'relative after:absolute after:top-1 after:right-1 after:w-2 after:h-2 after:rounded-full after:bg-blue-500 dark:after:bg-blue-400',
+    hasEvents: 'relative',
     hasOverdue: 'bg-gradient-to-br from-red-50 to-red-100 dark:from-red-900/40 dark:to-red-800/30 hover:from-red-100 hover:to-red-200 dark:hover:from-red-900/50 dark:hover:to-red-800/40 text-red-900 dark:text-red-100 border-2 border-red-300 dark:border-red-700 font-semibold shadow-md flex items-center justify-center',
     hasPending: isDeveloper
       ? 'bg-gradient-to-br from-yellow-50 to-yellow-100 dark:from-yellow-900/40 dark:to-yellow-800/30 hover:from-yellow-100 hover:to-yellow-200 dark:hover:from-yellow-900/50 dark:hover:to-yellow-800/40 text-yellow-900 dark:text-yellow-100 border border-yellow-200 dark:border-yellow-800/50 font-medium shadow-sm flex items-center justify-center'
@@ -183,7 +206,7 @@ export function CalendarPage() {
                 />
               </div>
               {/* Leyenda */}
-              <div className="flex items-center gap-4 mt-4 pt-4 border-t border-border/50">
+              <div className="flex items-center gap-4 mt-4 pt-4 border-t border-border/50 flex-wrap">
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full bg-yellow-100 dark:bg-yellow-900/40 border border-yellow-200 dark:border-yellow-800/50"></div>
                   <span className="text-xs text-muted-foreground">Tareas pendientes</span>
@@ -191,6 +214,10 @@ export function CalendarPage() {
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full bg-green-100 dark:bg-green-900/40 border border-green-200 dark:border-green-800/50"></div>
                   <span className="text-xs text-muted-foreground">Todas completadas</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-blue-500 dark:bg-blue-400"></div>
+                  <span className="text-xs text-muted-foreground">Reuniones</span>
                 </div>
               </div>
             </CardContent>
@@ -213,23 +240,95 @@ export function CalendarPage() {
                 </div>
               </CardTitle>
               <CardDescription className="text-base">
-                {tasksForSelectedDate.length === 0
-                  ? 'No hay tareas programadas'
-                  : `${tasksForSelectedDate.length} tarea${tasksForSelectedDate.length > 1 ? 's' : ''} programada${tasksForSelectedDate.length > 1 ? 's' : ''}`
+                {tasksForSelectedDate.length === 0 && meetingsForSelectedDate.length === 0
+                  ? 'No hay eventos programados'
+                  : `${tasksForSelectedDate.length + meetingsForSelectedDate.length} evento${tasksForSelectedDate.length + meetingsForSelectedDate.length > 1 ? 's' : ''} programado${tasksForSelectedDate.length + meetingsForSelectedDate.length > 1 ? 's' : ''}`
                 }
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {tasksForSelectedDate.length === 0 ? (
+              {tasksForSelectedDate.length === 0 && meetingsForSelectedDate.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <div className="p-4 bg-muted/30 rounded-full w-20 h-20 mx-auto mb-4 flex items-center justify-center">
                     <Clock className="h-10 w-10 opacity-50" />
                   </div>
-                  <p className="font-medium">No hay tareas</p>
+                  <p className="font-medium">No hay eventos</p>
                   <p className="text-sm mt-1">para esta fecha</p>
                 </div>
               ) : (
                 <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+                  {/* Reuniones */}
+                  {meetingsForSelectedDate.map((meeting) => (
+                    <div
+                      key={meeting.id}
+                      className="group p-4 border-2 rounded-xl hover:border-blue-500/50 hover:shadow-md transition-all duration-200 bg-gradient-to-br from-blue-50/50 to-blue-100/30 dark:from-blue-900/20 dark:to-blue-800/10 border-blue-200 dark:border-blue-800/50"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <Users className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                            <h4 className="font-semibold text-sm truncate">{meeting.title}</h4>
+                          </div>
+                          <div className="flex items-center gap-1.5 mb-2">
+                            <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+                            <p className="text-xs text-muted-foreground truncate">
+                              {meeting.projectId ? getProjectName(meeting.projectId) : 'Reunión general'}
+                            </p>
+                            <span className="text-xs font-medium text-muted-foreground">
+                              • {format(new Date(meeting.startDate), "HH:mm")} - {format(new Date(meeting.endDate), "HH:mm")}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 mb-2">
+                            <Badge 
+                              variant="outline" 
+                              className={`text-xs ${
+                                meeting.type === 'virtual' 
+                                  ? 'border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/20'
+                                  : 'border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-900/20'
+                              }`}
+                            >
+                              {meeting.type === 'virtual' ? 'Virtual' : 'Presencial'}
+                            </Badge>
+                          </div>
+                          {meeting.meetLink && (
+                            <div className="flex items-center gap-1.5 mb-2">
+                              <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                              <a 
+                                href={meeting.meetLink} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="text-xs text-primary hover:underline truncate"
+                              >
+                                Enlace de reunión
+                              </a>
+                            </div>
+                          )}
+                          {meeting.location && (
+                            <div className="flex items-center gap-1.5 mb-2">
+                              <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                              <span className="text-xs text-muted-foreground truncate">
+                                {meeting.location}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex items-center gap-1.5 mb-2">
+                            <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                            <span className="text-xs text-muted-foreground font-medium">
+                              {meeting.participants.length + 1} participante{meeting.participants.length !== 0 ? 's' : ''}
+                            </span>
+                          </div>
+                          <Badge
+                            variant="outline"
+                            className="text-xs font-medium border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/20"
+                          >
+                            Reunión
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  
+                  {/* Tareas */}
                   {tasksForSelectedDate.map((task) => (
                     <div
                       key={task.id}

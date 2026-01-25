@@ -53,6 +53,9 @@ export const POST: APIRoute = async ({ request }) => {
       role: user.role,
     });
 
+    // Establecer cookie con el token (HttpOnly para seguridad)
+    const cookieHeader = `fesc-token=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${7 * 24 * 60 * 60}`; // 7 días
+
     return new Response(
       JSON.stringify({
         success: true,
@@ -68,7 +71,13 @@ export const POST: APIRoute = async ({ request }) => {
           token,
         },
       }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
+      { 
+        status: 200, 
+        headers: { 
+          'Content-Type': 'application/json',
+          'Set-Cookie': cookieHeader,
+        } 
+      }
     );
   } catch (error) {
     return new Response(

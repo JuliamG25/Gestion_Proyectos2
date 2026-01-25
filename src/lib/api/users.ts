@@ -13,6 +13,10 @@ const transformUser = (user: any): User => ({
   avatar: user.avatar,
 });
 
+export interface SingleUserResponse {
+  user: any;
+}
+
 export const usersApi = {
   async getAll(filters?: { role?: string }): Promise<User[]> {
     const params = new URLSearchParams();
@@ -26,5 +30,33 @@ export const usersApi = {
     }
 
     return response.data.users.map(transformUser);
+  },
+
+  async create(data: {
+    name: string
+    email: string
+    password: string
+    role: 'administrador' | 'lider' | 'desarrollador'
+  }): Promise<User> {
+    const response = await apiClient.post<SingleUserResponse>('/api/users', {
+      name: data.name,
+      email: data.email,
+      password: data.password,
+      role: data.role,
+    })
+    
+    if (!response.success || !response.user) {
+      throw new Error(response.message || 'Error al crear usuario');
+    }
+
+    return transformUser(response.user)
+  },
+
+  async delete(id: string): Promise<void> {
+    const response = await apiClient.delete(`/api/users/${id}`)
+    
+    if (!response.success) {
+      throw new Error(response.message || 'Error al eliminar usuario')
+    }
   },
 };

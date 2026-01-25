@@ -16,10 +16,20 @@ import { es } from 'date-fns/locale'
 interface CreateTaskFormProps {
   projectId: string
   onSuccess?: () => void
+  onCancel?: () => void
+  forceOpen?: boolean
+  modalMode?: boolean
 }
 
-export function CreateTaskForm({ projectId, onSuccess }: CreateTaskFormProps) {
-  const [isOpen, setIsOpen] = useState(false)
+export function CreateTaskForm({ projectId, onSuccess, onCancel, forceOpen = false, modalMode = false }: CreateTaskFormProps) {
+  const [isOpen, setIsOpen] = useState(forceOpen)
+  
+  // Sincronizar con forceOpen
+  useEffect(() => {
+    if (forceOpen) {
+      setIsOpen(true)
+    }
+  }, [forceOpen])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [status, setStatus] = useState<TaskStatus>('pendiente')
@@ -133,7 +143,8 @@ export function CreateTaskForm({ projectId, onSuccess }: CreateTaskFormProps) {
     }
   }
 
-  if (!isOpen) {
+  // Si está en modo modal, no mostrar el botón ni el wrapper de Card
+  if (!isOpen && !modalMode) {
     return (
       <Button onClick={() => setIsOpen(true)} size="sm">
         <Plus className="h-4 w-4" />
@@ -144,6 +155,13 @@ export function CreateTaskForm({ projectId, onSuccess }: CreateTaskFormProps) {
 
   // Si el proyecto no está cargado, mostrar mensaje
   if (!currentProject) {
+    if (modalMode) {
+      return (
+        <div className="py-6">
+          <p className="text-sm text-muted-foreground">Cargando información del proyecto...</p>
+        </div>
+      )
+    }
     return (
       <Card className="border-border">
         <CardContent className="pt-6">
@@ -161,24 +179,7 @@ export function CreateTaskForm({ projectId, onSuccess }: CreateTaskFormProps) {
     )
   }
 
-  return (
-    <Card className="border-border">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>Crear Nueva Tarea</CardTitle>
-            <CardDescription>Agrega una nueva tarea al proyecto</CardDescription>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setIsOpen(false)}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
+  const formContent = (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="title">Título</Label>
@@ -405,15 +406,54 @@ export function CreateTaskForm({ projectId, onSuccess }: CreateTaskFormProps) {
             <Button type="submit" disabled={loading}>
               {loading ? 'Creando...' : 'Crear Tarea'}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsOpen(false)}
-            >
-              Cancelar
-            </Button>
+            {!modalMode && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setIsOpen(false)
+                  if (onCancel) {
+                    onCancel()
+                  }
+                }}
+              >
+                Cancelar
+              </Button>
+            )}
           </div>
         </form>
+  )
+
+  // Si está en modo modal, retornar solo el contenido del formulario
+  if (modalMode) {
+    return formContent
+  }
+
+  // Si no está en modo modal, retornar con Card wrapper
+  return (
+    <Card className="border-border">
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>Crear Nueva Tarea</CardTitle>
+            <CardDescription>Agrega una nueva tarea al proyecto</CardDescription>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setIsOpen(false)
+              if (onCancel) {
+                onCancel()
+              }
+            }}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {formContent}
       </CardContent>
     </Card>
   )

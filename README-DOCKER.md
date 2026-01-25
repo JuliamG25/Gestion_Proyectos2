@@ -83,7 +83,34 @@ JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
 JWT_EXPIRE=7d
 CORS_ORIGIN=http://localhost:4321
 APP_URL=http://localhost:4321
+
+# Configuración SMTP para envío de correos (opcional)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=tu-email@gmail.com
+SMTP_PASSWORD=tu-contraseña-de-aplicación
+SMTP_FROM=tu-email@gmail.com
 ```
+
+### 📧 Configuración de Correos
+
+Para que el sistema pueda enviar correos electrónicos de notificación, necesitas configurar las variables SMTP en tu archivo `.env`:
+
+1. **Gmail**: Si usas Gmail, necesitas:
+   - Habilitar "Contraseñas de aplicaciones" en tu cuenta de Google
+   - Usar una contraseña de aplicación (no tu contraseña normal)
+   - `SMTP_HOST=smtp.gmail.com`
+   - `SMTP_PORT=587`
+   - `SMTP_USER=tu-email@gmail.com`
+   - `SMTP_PASSWORD=tu-contraseña-de-aplicación`
+   - `SMTP_FROM=tu-email@gmail.com`
+
+2. **Otros proveedores**: Ajusta `SMTP_HOST` y `SMTP_PORT` según tu proveedor:
+   - Outlook: `smtp-mail.outlook.com:587`
+   - Yahoo: `smtp.mail.yahoo.com:587`
+   - Otros: Consulta la documentación de tu proveedor
+
+**Nota**: Si no configuras estas variables, el sistema funcionará normalmente pero no enviará correos. Verás advertencias en los logs indicando que la configuración SMTP no está disponible.
 
 ## 📦 Estructura de Servicios
 
@@ -140,6 +167,32 @@ Si el puerto 4321 está ocupado, cambia el mapeo en `docker-compose.yml`:
 ports:
   - "3000:4321"  # Usar puerto 3000 en lugar de 4321
 ```
+
+### Los correos no se envían
+
+Si los correos no se están enviando cuando la aplicación está dockerizada:
+
+1. **Verifica las variables de entorno**: Asegúrate de que las variables SMTP estén configuradas en tu archivo `.env` y que Docker Compose las esté leyendo:
+   ```bash
+   # Verificar variables en el contenedor
+   docker-compose exec app env | grep SMTP
+   ```
+
+2. **Reinicia el contenedor** después de agregar las variables:
+   ```bash
+   docker-compose down
+   docker-compose up -d
+   ```
+
+3. **Verifica los logs** para ver si hay errores de conexión SMTP:
+   ```bash
+   docker-compose logs -f app | grep -i smtp
+   ```
+
+4. **Problemas comunes**:
+   - Gmail puede bloquear conexiones desde contenedores Docker. Usa una "Contraseña de aplicación" en lugar de tu contraseña normal.
+   - Algunos proveedores requieren conexiones TLS/SSL. Verifica que `SMTP_PORT` sea correcto (587 para TLS, 465 para SSL).
+   - Firewalls corporativos pueden bloquear conexiones SMTP salientes desde contenedores.
 
 ## 📚 Más Información
 

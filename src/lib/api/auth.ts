@@ -106,6 +106,8 @@ export const authApi = {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('fesc-token');
       localStorage.removeItem('fesc-user');
+      // Limpiar cookie también
+      document.cookie = 'fesc-token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
       window.location.href = '/login';
     }
   },

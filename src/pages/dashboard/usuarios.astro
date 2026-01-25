@@ -1,0 +1,38 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { UsuariosPage } from '@/islands/UsuariosPage';
+import { connectDB } from '@/lib/config/database';
+import { User } from '@/lib/models/User';
+import jwt from 'jsonwebtoken';
+import { config } from '@/lib/config/env';
+
+// Verificar autenticación y permisos
+await connectDB();
+
+const token = Astro.cookies.get('fesc-token')?.value || 
+              Astro.request.headers.get('authorization')?.replace('Bearer ', '');
+
+if (!token) {
+  return Astro.redirect('/login');
+}
+
+try {
+  const decoded = jwt.verify(token, config.jwt.secret) as any;
+  const user = await User.findById(decoded.userId).select('role');
+  
+  if (!user) {
+    return Astro.redirect('/login');
+  }
+
+  // Si es desarrollador, redirigir al dashboard
+  if (user.role === 'desarrollador') {
+    return Astro.redirect('/dashboard');
+  }
+} catch (error) {
+  return Astro.redirect('/login');
+}
+---
+
+<DashboardLayout title="Usuarios">
+  <UsuariosPage client:load />
+</DashboardLayout>

@@ -30,12 +30,19 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=4321
+      - HOST=0.0.0.0
       - MONGODB_URI=mongodb://mongodb:27017/fesc-proyectos
       - JWT_SECRET=${JWT_SECRET:-your-super-secret-jwt-key-change-this-in-production}
       - JWT_EXPIRE=7d
       - CORS_ORIGIN=http://localhost:4321
       - APP_URL=http://localhost:4321
       - RUN_SEED=true
+      # Configuración SMTP para envío de correos
+      - SMTP_HOST=${SMTP_HOST:-smtp.gmail.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=${SMTP_FROM:-}
     depends_on:
       mongodb:
         condition: service_healthy
