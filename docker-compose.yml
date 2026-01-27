@@ -27,8 +27,8 @@ services:
     restart: unless-stopped
     ports:
       - "4321:4321"
-    env_file:
-      - .env
+    # env_file se carga opcionalmente si existe
+    # Si no existe, se usan los valores por defecto de environment
     environment:
       - NODE_ENV=production
       - PORT=4321
