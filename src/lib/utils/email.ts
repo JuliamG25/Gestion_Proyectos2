@@ -14,7 +14,12 @@ function createTransporter() {
 
   // Si no hay configuración SMTP, retornar null (no enviar emails)
   if (!email.smtpUser || !email.smtpPassword) {
+    const missingVars = [];
+    if (!email.smtpUser) missingVars.push('SMTP_USER');
+    if (!email.smtpPassword) missingVars.push('SMTP_PASSWORD');
     console.warn('⚠️ Configuración SMTP no encontrada. Los emails no se enviarán.');
+    console.warn(`   Variables faltantes: ${missingVars.join(', ')}`);
+    console.warn('   Configura las variables de entorno SMTP_USER y SMTP_PASSWORD en tu hosting.');
     return null;
   }
 
