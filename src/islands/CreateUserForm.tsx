@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Button } from './Button'
 import { Input } from './Input'
 import { Label } from './Label'
@@ -11,17 +11,25 @@ import {
 } from './Dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './Select'
 import { useAppStore, type AppState } from '@/lib/store'
-import type { UserRole } from '@/lib/types'
+import type { UserRole, User } from '@/lib/types'
 import { Plus } from 'lucide-react'
 
 interface CreateUserFormProps {
   onSuccess?: () => void
   onCancel?: () => void
   userId?: string
+  forceOpen?: boolean
 }
 
-export function CreateUserForm({ onSuccess, onCancel, userId }: CreateUserFormProps) {
-  const [isOpen, setIsOpen] = useState(false)
+export function CreateUserForm({ onSuccess, onCancel, userId, forceOpen = false }: CreateUserFormProps) {
+  const [isOpen, setIsOpen] = useState(forceOpen || !!userId)
+  
+  // Sincronizar con forceOpen
+  useEffect(() => {
+    if (forceOpen) {
+      setIsOpen(true)
+    }
+  }, [forceOpen])
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -30,8 +38,24 @@ export function CreateUserForm({ onSuccess, onCancel, userId }: CreateUserFormPr
   const [error, setError] = useState<string | null>(null)
   
   const currentUser = useAppStore((state: AppState) => state.currentUser)
+  const users = useAppStore((state: AppState) => state.users)
   const createUser = useAppStore((state: AppState) => state.createUser)
+  const updateUser = useAppStore((state: AppState) => state.updateUser)
   const isEditing = !!userId
+
+  // Cargar datos del usuario si está en modo edición
+  useEffect(() => {
+    if (isEditing && userId) {
+      const user = users.find(u => u.id === userId)
+      if (user) {
+        setName(user.name)
+        setEmail(user.email)
+        setRole(user.role)
+        setPassword('')
+        setIsOpen(true)
+      }
+    }
+  }, [isEditing, userId, users])
 
   // Determinar qué roles puede crear el usuario actual
   const availableRoles: UserRole[] = useMemo(() => {
@@ -77,12 +101,27 @@ export function CreateUserForm({ onSuccess, onCancel, userId }: CreateUserFormPr
     }
 
     try {
-      await createUser({
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        password: password || undefined,
-        role,
-      })
+      if (isEditing && userId) {
+        // Actualizar usuario
+        const updateData: any = {
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          role,
+        }
+        if (password.trim()) {
+          updateData.password = password
+        }
+        
+        await updateUser(userId, updateData)
+      } else {
+        // Crear usuario
+        await createUser({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password: password || undefined,
+          role,
+        })
+      }
       
       // Reset form
       setName('')
@@ -91,13 +130,14 @@ export function CreateUserForm({ onSuccess, onCancel, userId }: CreateUserFormPr
       setRole('desarrollador')
       setIsOpen(false)
       setError(null)
+      setLoading(false)
       
       if (onSuccess) {
         onSuccess()
       }
     } catch (err: any) {
-      console.error('Error al crear usuario:', err)
-      setError(err.message || 'Error al crear usuario')
+      console.error(`Error al ${isEditing ? 'actualizar' : 'crear'} usuario:`, err)
+      setError(err.message || `Error al ${isEditing ? 'actualizar' : 'crear'} usuario`)
       setLoading(false)
     }
   }
@@ -114,19 +154,23 @@ export function CreateUserForm({ onSuccess, onCancel, userId }: CreateUserFormPr
       if (onCancel) {
         onCancel()
       }
+      // Si era forceOpen y se cerró, también llamar onCancel
+      if (forceOpen && onCancel) {
+        onCancel()
+      }
     }
   }
 
   return (
     <>
-      {!isOpen && !isEditing && (
+      {!isOpen && !isEditing && !forceOpen && (
         <Button onClick={() => setIsOpen(true)} className="w-full md:w-auto">
           <Plus className="h-4 w-4 mr-2" />
           Nuevo Usuario
         </Button>
       )}
       
-      <Dialog open={isOpen || isEditing} onOpenChange={handleOpenChange}>
+      <Dialog open={isOpen || isEditing || forceOpen} onOpenChange={handleOpenChange}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{isEditing ? 'Editar Usuario' : 'Crear Nuevo Usuario'}</DialogTitle>

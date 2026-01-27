@@ -23,10 +23,18 @@ interface CreateMeetingFormProps {
   onSuccess?: () => void
   onCancel?: () => void
   meetingId?: string
+  forceOpen?: boolean
 }
 
-export function CreateMeetingForm({ onSuccess, onCancel, meetingId }: CreateMeetingFormProps) {
-  const [isOpen, setIsOpen] = useState(false)
+export function CreateMeetingForm({ onSuccess, onCancel, meetingId, forceOpen = false }: CreateMeetingFormProps) {
+  const [isOpen, setIsOpen] = useState(forceOpen || !!meetingId)
+  
+  // Sincronizar con forceOpen
+  useEffect(() => {
+    if (forceOpen) {
+      setIsOpen(true)
+    }
+  }, [forceOpen])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [startDate, setStartDate] = useState<Date | undefined>(undefined)
@@ -506,19 +514,23 @@ export function CreateMeetingForm({ onSuccess, onCancel, meetingId }: CreateMeet
       if (onCancel) {
         onCancel()
       }
+      // Si era forceOpen y se cerró, también llamar onCancel
+      if (forceOpen && onCancel) {
+        onCancel()
+      }
     }
   }
 
   return (
     <>
-      {!isOpen && !isEditing && (
+      {!isOpen && !isEditing && !forceOpen && (
         <Button onClick={() => setIsOpen(true)} className="w-full md:w-auto">
           <Plus className="h-4 w-4" />
           Nueva Reunión
         </Button>
       )}
       
-      <Dialog open={isOpen || isEditing} onOpenChange={handleOpenChange}>
+      <Dialog open={isOpen || isEditing || forceOpen} onOpenChange={handleOpenChange}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{isEditing ? 'Editar Reunión' : 'Crear Nueva Reunión'}</DialogTitle>

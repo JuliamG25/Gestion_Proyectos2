@@ -48,13 +48,13 @@ COPY --from=builder --chown=astro:nodejs /app/src/server-wrapper.js ./dist/serve
 # Instalar netcat para healthcheck y copiar script
 USER root
 RUN apk add --no-cache netcat-openbsd
-COPY --chown=astro:nodejs docker-entrypoint.sh ./docker-entrypoint.sh
-RUN chmod +x ./docker-entrypoint.sh
+COPY --from=builder --chown=astro:nodejs /app/docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
 USER astro
 
 # Exponer puerto
 EXPOSE 4321
 
 # Comando para iniciar la aplicación
-ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD []
+# Ejecutar seed si está configurado y luego iniciar el servidor
+CMD ["sh", "-c", "if [ \"$RUN_SEED\" = \"true\" ]; then echo '🌱 Ejecutando seed...' && npm run seed || echo '⚠️ Seed falló o ya existe'; fi && echo '🚀 Iniciando servidor...' && node dist/server-wrapper.js"]

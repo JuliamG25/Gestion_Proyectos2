@@ -1,6 +1,5 @@
 import { Menu, Search } from 'lucide-react'
 import { Button } from './Button'
-import { Input } from './Input'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,8 +9,10 @@ import {
   DropdownMenuTrigger,
 } from './DropdownMenu'
 import { NotificationsDropdown } from './NotificationsDropdown'
+import { SearchBar } from './SearchBar'
 import { authApi } from '@/lib/api/auth'
 import type { User } from '@/lib/types'
+import { useRef, useState } from 'react'
 
 interface DashboardHeaderProps {
   user: User
@@ -19,6 +20,16 @@ interface DashboardHeaderProps {
 }
 
 export function DashboardHeader({ user, onMenuToggle }: DashboardHeaderProps) {
+  const searchBarRef = useRef<{ focus: () => void }>(null)
+  const [showMobileSearch, setShowMobileSearch] = useState(false)
+
+  const handleSearchClick = () => {
+    if (searchBarRef.current) {
+      searchBarRef.current.focus()
+      setShowMobileSearch(true)
+    }
+  }
+
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-border bg-background px-4 md:px-6">
       <Button
@@ -31,17 +42,28 @@ export function DashboardHeader({ user, onMenuToggle }: DashboardHeaderProps) {
         <span className="sr-only">Abrir menú</span>
       </Button>
 
-      {/* Search */}
-      <div className="flex-1 max-w-md">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Buscar proyectos, tareas..."
-            className="pl-9 bg-secondary/50 border-transparent focus:border-input"
-          />
-        </div>
+      {/* Botón rápido de búsqueda (solo en móvil) */}
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={handleSearchClick}
+        className="md:hidden"
+        title="Buscar (Ctrl+K)"
+      >
+        <Search className="h-5 w-5" />
+        <span className="sr-only">Buscar</span>
+      </Button>
+
+      {/* Search - visible en desktop, oculto en móvil pero accesible */}
+      <div className="hidden md:block flex-1 max-w-md">
+        <SearchBar ref={searchBarRef} />
       </div>
+      {/* SearchBar oculto en móvil pero funcional para el botón */}
+      {showMobileSearch && (
+        <div className="md:hidden absolute top-full left-0 right-0 px-4 pt-2 pb-2 bg-background border-b border-border z-40">
+          <SearchBar ref={searchBarRef} />
+        </div>
+      )}
 
       <div className="flex items-center gap-3 ml-auto">
         {/* Notifications */}

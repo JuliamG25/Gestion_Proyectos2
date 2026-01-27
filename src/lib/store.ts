@@ -42,9 +42,21 @@ export interface AppState {
   createMeeting: (data: Omit<Meeting, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'participants'> & { participants?: string[]; status?: Meeting['status'] }) => Promise<Meeting>
   updateMeeting: (meetingId: string, data: Partial<Meeting>) => Promise<Meeting>
   deleteMeeting: (meetingId: string) => Promise<void>
+  loadUsers: () => Promise<void>
+  createUser: (data: { name: string; email: string; password?: string; role: 'administrador' | 'lider' | 'desarrollador' }) => Promise<User>
+  updateUser: (userId: string, data: { name?: string; email?: string; password?: string; role?: 'administrador' | 'lider' | 'desarrollador' }) => Promise<User>
+  deleteUser: (userId: string) => Promise<void>
   
   // Computed
   getProjectsWithTasks: () => Project[]
+  
+  // Búsqueda
+  search: (query: string) => {
+    projects: Project[]
+    tasks: Task[]
+    users: User[]
+    meetings: Meeting[]
+  }
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -358,6 +370,48 @@ export const useAppStore = create<AppState>((set, get) => ({
     }))
   },
 
+  // Búsqueda global
+  search: (query: string) => {
+    const { projects, tasks, users, meetings } = get()
+    const searchLower = query.toLowerCase().trim()
+    
+    if (!searchLower) {
+      return { projects: [], tasks: [], users: [], meetings: [] }
+    }
+
+    // Buscar en proyectos
+    const matchedProjects = projects.filter(project => 
+      project.name.toLowerCase().includes(searchLower) ||
+      project.description.toLowerCase().includes(searchLower)
+    )
+
+    // Buscar en tareas
+    const matchedTasks = tasks.filter(task =>
+      task.title.toLowerCase().includes(searchLower) ||
+      task.description.toLowerCase().includes(searchLower)
+    )
+
+    // Buscar en usuarios (nombre, email y rol)
+    const matchedUsers = users.filter(user =>
+      user.name.toLowerCase().includes(searchLower) ||
+      user.email.toLowerCase().includes(searchLower) ||
+      user.role.toLowerCase().includes(searchLower)
+    )
+
+    // Buscar en reuniones
+    const matchedMeetings = meetings.filter(meeting =>
+      meeting.title.toLowerCase().includes(searchLower) ||
+      (meeting.description && meeting.description.toLowerCase().includes(searchLower))
+    )
+
+    return {
+      projects: matchedProjects,
+      tasks: matchedTasks,
+      users: matchedUsers,
+      meetings: matchedMeetings,
+    }
+  },
+
   // Cargar reuniones
   loadMeetings: async () => {
     try {
@@ -468,6 +522,29 @@ export const useAppStore = create<AppState>((set, get) => ({
       return newUser
     } catch (error) {
       console.error('Error al crear usuario:', error)
+      throw error
+    }
+  },
+
+  // Actualizar usuario
+  updateUser: async (userId: string, data: { name?: string; email?: string; password?: string; role?: 'administrador' | 'lider' | 'desarrollador' }) => {
+    try {
+      const updatedUser = await usersApi.update(userId, data)
+      set((state) => ({
+        users: state.users.map(user => 
+          user.id === userId ? updatedUser : user
+        )
+      }))
+      // Si es el usuario actual, actualizarlo también
+      set((state) => {
+        if (state.currentUser && state.currentUser.id === userId) {
+          return { currentUser: updatedUser }
+        }
+        return {}
+      })
+      return updatedUser
+    } catch (error) {
+      console.error('Error al actualizar usuario:', error)
       throw error
     }
   },

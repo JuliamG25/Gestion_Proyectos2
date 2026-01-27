@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Button } from './Button'
 import { Input } from './Input'
 import { Label } from './Label'
@@ -15,10 +15,18 @@ import { Plus, X } from 'lucide-react'
 
 interface CreateProjectFormProps {
   onSuccess?: () => void
+  forceOpen?: boolean
 }
 
-export function CreateProjectForm({ onSuccess }: CreateProjectFormProps) {
-  const [isOpen, setIsOpen] = useState(false)
+export function CreateProjectForm({ onSuccess, forceOpen = false }: CreateProjectFormProps) {
+  const [isOpen, setIsOpen] = useState(forceOpen)
+  
+  // Sincronizar con forceOpen
+  useEffect(() => {
+    if (forceOpen) {
+      setIsOpen(true)
+    }
+  }, [forceOpen])
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [members, setMembers] = useState<string[]>([])
@@ -147,7 +155,7 @@ export function CreateProjectForm({ onSuccess }: CreateProjectFormProps) {
         </form>
   )
 
-  if (!isOpen) {
+  if (!isOpen && !forceOpen) {
     return (
       <Button onClick={() => setIsOpen(true)} className="w-full md:w-auto">
         <Plus className="h-4 w-4" />
@@ -156,8 +164,16 @@ export function CreateProjectForm({ onSuccess }: CreateProjectFormProps) {
     )
   }
 
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open)
+    if (!open && forceOpen && onSuccess) {
+      // Si se cerró y era forceOpen, llamar onSuccess para limpiar
+      onSuccess()
+    }
+  }
+
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Crear Nuevo Proyecto</DialogTitle>

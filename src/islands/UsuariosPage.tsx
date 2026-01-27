@@ -3,9 +3,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './Car
 import { Badge } from './Badge'
 import { Button } from './Button'
 import { CreateUserForm } from './CreateUserForm'
+import { UserDetailsDialog } from './UserDetailsDialog'
 import { useAppStore, type AppState } from '@/lib/store'
 import type { User } from '@/lib/types'
-import { Users, Pencil, Trash2, Shield, UserCheck, Code } from 'lucide-react'
+import { Users, Pencil, Trash2, Shield, UserCheck, Code, Eye } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -16,12 +17,17 @@ import {
 
 export function UsuariosPage() {
   const users = useAppStore((state: AppState) => state.users)
+  const tasks = useAppStore((state: AppState) => state.tasks)
   const currentUser = useAppStore((state: AppState) => state.currentUser)
   const loading = useAppStore((state: AppState) => state.loading)
   const loadUsers = useAppStore((state: AppState) => state.loadUsers)
   const deleteUser = useAppStore((state: AppState) => state.deleteUser)
+  const loadData = useAppStore((state: AppState) => state.loadData)
   
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null)
+  const [selectedUser, setSelectedUser] = useState<User | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [editingUserId, setEditingUserId] = useState<string | null>(null)
 
   useEffect(() => {
     loadUsers()
@@ -86,8 +92,10 @@ export function UsuariosPage() {
 
   const canEdit = (user: User) => {
     if (!currentUser) return false
-    // Solo administradores pueden editar
+    // Administradores pueden editar a todos
     if (currentUser.role === 'administrador') return true
+    // Líderes pueden editar desarrolladores
+    if (currentUser.role === 'lider' && user.role === 'desarrollador') return true
     return false
   }
 
@@ -95,22 +103,37 @@ export function UsuariosPage() {
     if (!currentUser) return false
     // No se puede eliminar a sí mismo
     if (user.id === currentUser.id) return false
-    // Solo administradores pueden eliminar
+    // Administradores pueden eliminar a todos (excepto a sí mismos)
     if (currentUser.role === 'administrador') return true
+    // Líderes pueden eliminar desarrolladores
+    if (currentUser.role === 'lider' && user.role === 'desarrollador') return true
     return false
   }
 
   const handleDelete = async (userId: string) => {
-    if (!confirm('¿Estás seguro de que deseas eliminar este usuario?')) {
-      return
-    }
-    
     try {
+      // Obtener tareas del usuario antes de eliminar para mostrar información
+      const userTasks = tasks.filter(task => 
+        task.assignees.some(assignee => String(assignee.id) === userId) &&
+        (task.status === 'pendiente' || task.status === 'en-progreso')
+      )
+      
+      const user = users.find(u => u.id === userId)
+      const message = userTasks.length > 0
+        ? `¿Estás seguro de que deseas eliminar a ${user?.name}?\n\n${userTasks.length} tarea(s) pendiente(s) o en progreso serán reasignada(s) al líder del proyecto correspondiente.`
+        : `¿Estás seguro de que deseas eliminar a ${user?.name}?`
+      
+      if (!confirm(message)) {
+        return
+      }
+      
       await deleteUser(userId)
       setDeletingUserId(null)
-    } catch (error) {
+      loadUsers() // Recargar usuarios
+      loadData() // Recargar datos para actualizar tareas
+    } catch (error: any) {
       console.error('Error al eliminar usuario:', error)
-      alert('Error al eliminar usuario')
+      alert(error.message || 'Error al eliminar usuario')
     }
   }
 
@@ -176,7 +199,7 @@ export function UsuariosPage() {
                   </div>
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Badge variant={getRoleBadgeVariant(user.role)} className="flex items-center gap-1">
                     {getRoleIcon(user.role)}
@@ -189,10 +212,7 @@ export function UsuariosPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => {
-                            // TODO: Implementar edición
-                            alert('Edición de usuarios próximamente')
-                          }}
+                          onClick={() => setEditingUserId(user.id)}
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -209,6 +229,19 @@ export function UsuariosPage() {
                     </div>
                   )}
                 </div>
+                
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => {
+                    setSelectedUser(user)
+                    setDetailsOpen(true)
+                  }}
+                >
+                  <Eye className="h-4 w-4 mr-2" />
+                  Ver más detalles
+                </Button>
               </CardContent>
             </Card>
           ))}
@@ -238,6 +271,25 @@ export function UsuariosPage() {
             </div>
           </DialogContent>
         </Dialog>
+      )}
+
+      {/* Modal de detalles del usuario */}
+      <UserDetailsDialog
+        user={selectedUser}
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+      />
+
+      {/* Formulario de edición */}
+      {editingUserId && (
+        <CreateUserForm
+          userId={editingUserId}
+          onSuccess={() => {
+            setEditingUserId(null)
+            loadUsers()
+          }}
+          onCancel={() => setEditingUserId(null)}
+        />
       )}
     </div>
   )

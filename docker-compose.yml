@@ -27,6 +27,8 @@ services:
     restart: unless-stopped
     ports:
       - "4321:4321"
+    env_file:
+      - .env
     environment:
       - NODE_ENV=production
       - PORT=4321
@@ -34,9 +36,9 @@ services:
       - MONGODB_URI=mongodb://mongodb:27017/fesc-proyectos
       - JWT_SECRET=${JWT_SECRET:-your-super-secret-jwt-key-change-this-in-production}
       - JWT_EXPIRE=7d
-      - CORS_ORIGIN=http://localhost:4321
-      - APP_URL=http://localhost:4321
-      - RUN_SEED=true
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:4321}
+      - APP_URL=${APP_URL:-http://localhost:4321}
+      - RUN_SEED=${RUN_SEED:-true}
       # Configuración SMTP para envío de correos
       - SMTP_HOST=${SMTP_HOST:-smtp.gmail.com}
       - SMTP_PORT=${SMTP_PORT:-587}

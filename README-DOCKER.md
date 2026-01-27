@@ -74,23 +74,37 @@ docker-compose restart app
 
 ## 🔧 Variables de Entorno
 
-Puedes configurar las siguientes variables en un archivo `.env`:
+Puedes configurar las siguientes variables en un archivo `.env` en la raíz del proyecto:
 
 ```env
+# Configuración de la aplicación
+NODE_ENV=production
 PORT=4321
+HOST=0.0.0.0
+
+# Base de datos MongoDB
 MONGODB_URI=mongodb://mongodb:27017/fesc-proyectos
+
+# JWT (Token de autenticación)
 JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
 JWT_EXPIRE=7d
+
+# CORS y URL de la aplicación
 CORS_ORIGIN=http://localhost:4321
 APP_URL=http://localhost:4321
 
-# Configuración SMTP para envío de correos (opcional)
+# Ejecutar seed automáticamente (true/false)
+RUN_SEED=true
+
+# Configuración SMTP para envío de correos (opcional pero recomendado)
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=tu-email@gmail.com
-SMTP_PASSWORD=tu-contraseña-de-aplicación
+SMTP_PASSWORD=tu-contraseña-de-aplicacion
 SMTP_FROM=tu-email@gmail.com
 ```
+
+**Nota**: El archivo `.env` se carga automáticamente cuando usas `docker-compose up`. Si no existe, Docker Compose usará los valores por defecto definidos en `docker-compose.yml`.
 
 ### 📧 Configuración de Correos
 

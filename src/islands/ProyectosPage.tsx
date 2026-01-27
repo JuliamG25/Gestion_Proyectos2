@@ -27,11 +27,21 @@ export function ProyectosPage() {
     })
   }, [loading, projects.length, error])
 
+  // Cargar datos al montar el componente
+  useEffect(() => {
+    console.log('🔄 [ProyectosPage] Componente montado, cargando datos...')
+    loadData()
+  }, [loadData])
+
   // Intentar cargar datos si no hay proyectos y no está cargando
   useEffect(() => {
     if (!loading && projects.length === 0 && !error) {
-      console.log('🔄 [ProyectosPage] No hay proyectos, intentando cargar datos...')
-      loadData()
+      console.log('🔄 [ProyectosPage] No hay proyectos después de cargar, reintentando...')
+      // Esperar un poco antes de reintentar para evitar loops
+      const timer = setTimeout(() => {
+        loadData()
+      }, 1000)
+      return () => clearTimeout(timer)
     }
   }, [loading, projects.length, error, loadData])
 

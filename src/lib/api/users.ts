@@ -52,6 +52,21 @@ export const usersApi = {
     return transformUser(response.user)
   },
 
+  async update(id: string, data: {
+    name?: string
+    email?: string
+    password?: string
+    role?: 'administrador' | 'lider' | 'desarrollador'
+  }): Promise<User> {
+    const response = await apiClient.put<SingleUserResponse>(`/api/users/${id}`, data)
+    
+    if (!response.success || !response.user) {
+      throw new Error(response.message || 'Error al actualizar usuario');
+    }
+
+    return transformUser(response.user)
+  },
+
   async delete(id: string): Promise<void> {
     const response = await apiClient.delete(`/api/users/${id}`)
     
