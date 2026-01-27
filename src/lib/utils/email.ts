@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import * as nodemailer from 'nodemailer';
 import { config } from '@/lib/config/env';
 
 interface EmailOptions {
@@ -18,14 +18,33 @@ function createTransporter() {
     return null;
   }
 
+  // Configuración mejorada para Gmail y otros proveedores
+  const isGmail = email.smtpHost.includes('gmail.com');
+  const isSecurePort = email.smtpPort === 465;
+  
   return nodemailer.createTransport({
     host: email.smtpHost,
     port: email.smtpPort,
-    secure: email.smtpPort === 465, // true para 465, false para otros puertos
+    secure: isSecurePort, // true para 465 (SSL), false para otros puertos (TLS)
+    // Para Gmail y servidores que requieren TLS explícito
+    requireTLS: !isSecurePort && isGmail,
+    // Deshabilitar verificación de certificado si hay problemas (solo para desarrollo)
+    tls: {
+      rejectUnauthorized: process.env.NODE_ENV === 'production',
+      ciphers: 'SSLv3'
+    },
     auth: {
       user: email.smtpUser,
       pass: email.smtpPassword,
     },
+    // Timeout aumentado para conexiones lentas
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 10000,
+    // Pool de conexiones para mejor rendimiento
+    pool: true,
+    maxConnections: 1,
+    maxMessages: 3,
   });
 }
 
@@ -43,18 +62,42 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
 
     const { email } = config;
 
-    await transporter.sendMail({
-      from: `"FESC - Sistema de Gestión" <${email.smtpFrom}>`,
+    // Verificar conexión antes de enviar
+    try {
+      await transporter.verify();
+      console.log('✅ Conexión SMTP verificada correctamente');
+    } catch (verifyError: any) {
+      console.error('❌ Error al verificar conexión SMTP:', verifyError.message);
+      // Continuar intentando enviar de todas formas
+    }
+
+    const result = await transporter.sendMail({
+      from: `"FESC - Sistema de Gestión" <${email.smtpFrom || email.smtpUser}>`,
       to: options.to,
       subject: options.subject,
       html: options.html,
       text: options.text || options.html.replace(/<[^>]*>/g, ''), // Convertir HTML a texto plano
+      // Headers adicionales para mejor compatibilidad
+      headers: {
+        'X-Mailer': 'FESC Sistema de Gestión',
+        'X-Priority': '3',
+      },
     });
 
-    console.log(`✅ Email enviado a: ${options.to}`);
+    console.log(`✅ Email enviado a: ${options.to}`, result.messageId ? `(ID: ${result.messageId})` : '');
     return true;
-  } catch (error) {
-    console.error('❌ Error al enviar email:', error);
+  } catch (error: any) {
+    console.error('❌ Error al enviar email:', error.message || error);
+    // Log detallado del error para debugging
+    if (error.code) {
+      console.error('   Código de error:', error.code);
+    }
+    if (error.response) {
+      console.error('   Respuesta del servidor:', error.response);
+    }
+    if (error.responseCode) {
+      console.error('   Código de respuesta:', error.responseCode);
+    }
     return false;
   }
 }

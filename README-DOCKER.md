@@ -74,57 +74,86 @@ docker-compose restart app
 
 ## 🔧 Variables de Entorno
 
-Puedes configurar las siguientes variables en un archivo `.env` en la raíz del proyecto:
+Puedes configurar las siguientes variables en un archivo `.env`:
 
 ```env
-# Configuración de la aplicación
-NODE_ENV=production
 PORT=4321
-HOST=0.0.0.0
-
-# Base de datos MongoDB
 MONGODB_URI=mongodb://mongodb:27017/fesc-proyectos
-
-# JWT (Token de autenticación)
 JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
 JWT_EXPIRE=7d
-
-# CORS y URL de la aplicación
 CORS_ORIGIN=http://localhost:4321
 APP_URL=http://localhost:4321
 
-# Ejecutar seed automáticamente (true/false)
-RUN_SEED=true
-
-# Configuración SMTP para envío de correos (opcional pero recomendado)
+# Configuración SMTP para envío de correos (opcional)
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=tu-email@gmail.com
-SMTP_PASSWORD=tu-contraseña-de-aplicacion
+SMTP_PASSWORD=tu-contraseña-de-aplicación
 SMTP_FROM=tu-email@gmail.com
 ```
 
-**Nota**: El archivo `.env` se carga automáticamente cuando usas `docker-compose up`. Si no existe, Docker Compose usará los valores por defecto definidos en `docker-compose.yml`.
-
 ### 📧 Configuración de Correos
 
-Para que el sistema pueda enviar correos electrónicos de notificación, necesitas configurar las variables SMTP en tu archivo `.env`:
+Para que el sistema pueda enviar correos electrónicos de notificación, necesitas configurar las variables SMTP en tu archivo `.env` o en las variables de entorno del hosting:
 
-1. **Gmail**: Si usas Gmail, necesitas:
-   - Habilitar "Contraseñas de aplicaciones" en tu cuenta de Google
-   - Usar una contraseña de aplicación (no tu contraseña normal)
-   - `SMTP_HOST=smtp.gmail.com`
-   - `SMTP_PORT=587`
-   - `SMTP_USER=tu-email@gmail.com`
-   - `SMTP_PASSWORD=tu-contraseña-de-aplicación`
-   - `SMTP_FROM=tu-email@gmail.com`
+1. **Gmail** (Recomendado para desarrollo, puede tener limitaciones en producción):
+   - **IMPORTANTE**: Gmail puede bloquear conexiones desde servidores de hosting
+   - Habilitar "Contraseñas de aplicaciones" en tu cuenta de Google:
+     1. Ve a tu cuenta de Google → Seguridad
+     2. Activa la "Verificación en 2 pasos"
+     3. Ve a "Contraseñas de aplicaciones"
+     4. Genera una contraseña para "Correo" y "Otro (personalizado)" → "Servidor SMTP"
+   - Usar la contraseña de aplicación generada (16 caracteres sin espacios)
+   - Configuración:
+     ```
+     SMTP_HOST=smtp.gmail.com
+     SMTP_PORT=587
+     SMTP_USER=tu-email@gmail.com
+     SMTP_PASSWORD=tu-contraseña-de-aplicación-16-caracteres
+     SMTP_FROM=tu-email@gmail.com
+     ```
+   - **⚠️ Problemas comunes con Gmail en servidores**:
+     - Gmail puede bloquear conexiones desde IPs de hosting
+     - Si no funciona, considera usar un servicio de email profesional (ver abajo)
 
-2. **Otros proveedores**: Ajusta `SMTP_HOST` y `SMTP_PORT` según tu proveedor:
-   - Outlook: `smtp-mail.outlook.com:587`
-   - Yahoo: `smtp.mail.yahoo.com:587`
-   - Otros: Consulta la documentación de tu proveedor
+2. **Servicios de Email Profesionales** (Recomendado para producción):
+   - **SendGrid**: Servicio gratuito hasta 100 emails/día
+     ```
+     SMTP_HOST=smtp.sendgrid.net
+     SMTP_PORT=587
+     SMTP_USER=apikey
+     SMTP_PASSWORD=tu-api-key-de-sendgrid
+     SMTP_FROM=noreply@tudominio.com
+     ```
+   - **Mailgun**: Servicio gratuito hasta 5,000 emails/mes
+     ```
+     SMTP_HOST=smtp.mailgun.org
+     SMTP_PORT=587
+     SMTP_USER=postmaster@tudominio.mailgun.org
+     SMTP_PASSWORD=tu-password-de-mailgun
+     SMTP_FROM=noreply@tudominio.com
+     ```
+   - **Amazon SES**: Muy económico para producción
+     ```
+     SMTP_HOST=email-smtp.region.amazonaws.com
+     SMTP_PORT=587
+     SMTP_USER=tu-access-key-id
+     SMTP_PASSWORD=tu-secret-access-key
+     SMTP_FROM=noreply@tudominio.com
+     ```
+
+3. **Otros proveedores**:
+   - Outlook: `SMTP_HOST=smtp-mail.outlook.com`, `SMTP_PORT=587`
+   - Yahoo: `SMTP_HOST=smtp.mail.yahoo.com`, `SMTP_PORT=587`
+   - Hostinger Email: Usa el SMTP de Hostinger si tienes email hosting con ellos
 
 **Nota**: Si no configuras estas variables, el sistema funcionará normalmente pero no enviará correos. Verás advertencias en los logs indicando que la configuración SMTP no está disponible.
+
+**🔧 Solución de problemas con Gmail en Hostinger**:
+- Verifica que estés usando una "Contraseña de aplicación", no tu contraseña normal
+- Revisa los logs del servidor para ver el error específico
+- Considera usar un servicio de email profesional como SendGrid o Mailgun
+- Verifica que el puerto 587 no esté bloqueado por el firewall
 
 ## 📦 Estructura de Servicios
 
